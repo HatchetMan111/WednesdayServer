@@ -39,6 +39,7 @@ UPSTREAM_REPO="wednesday"
 UPSTREAM_URL="https://github.com/${UPSTREAM_OWNER}/${UPSTREAM_REPO}"
 UPSTREAM_GIT="https://github.com/${UPSTREAM_OWNER}/${UPSTREAM_REPO}.git"
 VERSION_FALLBACK="v1.0.1"
+INNER_SHA256="1fcbfeb1bb1d1d2171ed62a321b2a251fa8a5a7d9ac101fb579266764ffbd015"   # SHA256 von install/wednesday-inner.sh – schützt vor CDN-Lag/stale Inner
 
 REPO_OWNER="HatchetMan111"
 REPO_NAME="WednesdayServer"
@@ -694,28 +695,47 @@ detect_local_checkout() {
   fi
 }
 
+# Lädt eine Kandidaten-URL nach <dest> und akzeptiert nur exakt den erwarteten
+# SHA256 (schützt vor veralteten CDN-/Raw-Antworten nach einem Push).
+fetch_inner_candidate() { # <url> <dest>
+  local url=$1 dest=$2 got=""
+  rm -f "$dest"
+  if [[ "$url" == *api.github.com* ]]; then
+    curl -fsSL --max-time 30 -H "Accept: application/vnd.github.raw" -o "$dest" "$url" 2>/dev/null \
+      || return 1
+  else
+    if ! wget --no-cache --no-cookies -qO "$dest" "$url" 2>/dev/null; then
+      curl -fsSL --max-time 30 -o "$dest" "$url" 2>/dev/null || return 1
+    fi
+  fi
+  [ -s "$dest" ] || return 1
+  got=$(sha256sum "$dest" 2>/dev/null | LC_ALL=C awk '{ print $1 }') || true
+  [ -n "$got" ] && [ "$got" = "$INNER_SHA256" ]
+}
+
 fetch_inner() {
-  local dest="${WORK_DIR}/inner.sh" ok=0 base
+  local dest="${WORK_DIR}/inner.sh" ok=0 src got=""
   if [ "$USE_LOCAL" -eq 1 ]; then
     cp "${LOCAL_ROOT}/install/wednesday-inner.sh" "$dest" \
       || die "Lokales Inner-Skript konnte nicht kopiert werden."
+    got=$(sha256sum "$dest" 2>/dev/null | LC_ALL=C awk '{ print $1 }') || true
+    if [ "$got" != "$INNER_SHA256" ]; then
+      die "Lokales install/wednesday-inner.sh passt nicht zur INNER_SHA256 im Host-Skript."
+    fi
     msg_info "Nutze lokale Projektdateien (${LOCAL_ROOT})"
   else
-    for base in "https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${REPO_BRANCH}" \
-                "https://cdn.jsdelivr.net/gh/${REPO_OWNER}/${REPO_NAME}@${REPO_BRANCH}"; do
-      if wget --no-cache --no-cookies -qLO "$dest" "${base}/install/wednesday-inner.sh" 2>/dev/null \
-        && [ -s "$dest" ]; then
-        ok=1
-        break
-      fi
-      if curl -fsSL --max-time 30 -o "$dest" "${base}/install/wednesday-inner.sh" 2>/dev/null \
-        && [ -s "$dest" ]; then
+    # jsDelivr zuerst (nach Pushes meist schneller aktuell als raw), dann raw, dann GitHub-API.
+    for src in \
+      "https://cdn.jsdelivr.net/gh/${REPO_OWNER}/${REPO_NAME}@${REPO_BRANCH}/install/wednesday-inner.sh" \
+      "https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${REPO_BRANCH}/install/wednesday-inner.sh" \
+      "https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/install/wednesday-inner.sh?ref=${REPO_BRANCH}"; do
+      if fetch_inner_candidate "$src" "$dest"; then
         ok=1
         break
       fi
     done
     if [ "$ok" -ne 1 ]; then
-      die "Konnte install/wednesday-inner.sh nicht von GitHub laden."
+      die "Konnte install/wednesday-inner.sh nicht von GitHub/CDN laden (oder SHA256 passt nicht – CDN-Lag? Bitte erneut versuchen)."
     fi
   fi
   grep -F "WEDNESDAY-INNER-VERSION" "$dest" >/dev/null \

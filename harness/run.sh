@@ -274,6 +274,7 @@ emit() {
 }
 case "$url" in
   *api.github.com*)
+    if [ "${MOCK_CURL_FAIL:-0}" = "1" ]; then exit 22; fi
     if [ "${MOCK_API_FAIL:-0}" = "1" ]; then exit 22; fi
     tag="${MOCK_LATEST_TAG:-v1.0.1}"
     if [ -n "$out" ] && [ "$out" != "/dev/null" ]; then
@@ -373,6 +374,14 @@ MOCK
 chmod +x "$BIN"/*
 export PATH="$BIN:$PATH"
 export MOCK_STATE="$STATE" MOCK_INNER_SRC="$INNER"
+
+# INNER_SHA256 im Host-Skript muss zum Inner-Skript passen (Sync-Schutz).
+inner_sha=$(sha256sum "$INNER" | awk '{print $1}')
+if grep -Fq "INNER_SHA256=\"$inner_sha\"" "$SCRIPT"; then
+  pass "INNER_SHA256 im Host-Skript passt zum Inner-Skript"
+else
+  fail "INNER_SHA256 im Host-Skript veraltet (erwartet $inner_sha)"
+fi
 
 # Root-Check im Test überspringen; lokaler Checkout mit Inner-Skript simulieren.
 mkdir -p "$TMP/localroot/install"
@@ -734,12 +743,18 @@ ck_out "Web-UI antwortet nicht korrekt (HTTP 500 auf /)"
 
 reset_state
 run_case "Inner-Skript nicht ladbar (download mode)" 1 env WEDNESDAY_FORCE_DOWNLOAD=1 MOCK_WGET_FAIL=1 MOCK_CURL_FAIL=1 CTID=128 CT_PASSWORD=pw MOCK_PVESM=thin bash "$UNDER_TEST_REMOTE" --non-interactive
-ck_out "Konnte install/wednesday-inner.sh nicht von GitHub laden."
+ck_out "Konnte install/wednesday-inner.sh nicht von GitHub/CDN laden"
+
+reset_state
+printf '# stale\nWEDNESDAY-INNER-VERSION 0\n' > "$TMP/stale-inner.sh"
+run_case "Veraltetes CDN-Inner wird per SHA256 abgelehnt" 1 env WEDNESDAY_FORCE_DOWNLOAD=1 MOCK_INNER_SRC="$TMP/stale-inner.sh" CTID=128 CT_PASSWORD=pw MOCK_PVESM=thin bash "$UNDER_TEST_REMOTE" --non-interactive
+ck_out "oder SHA256 passt nicht"
+ck_no_file "$STATE/inner-exec.log" "kein Inner-Lauf mit stale Skript"
 
 reset_state
 run_case "Remote-Download des Inner-Skripts (wget)" 0 env WEDNESDAY_FORCE_DOWNLOAD=1 CTID=128 CT_PASSWORD=pw MOCK_PVESM=thin bash "$UNDER_TEST_REMOTE" --non-interactive
 ck_no_out "Nutze lokale Projektdateien"
-ck_has "wget https://raw.githubusercontent.com/HatchetMan111/WednesdayServer/main/install/wednesday-inner.sh" "$STATE/wget.log" "Inner von Raw-URL geladen"
+ck_has "wget https://cdn.jsdelivr.net/gh/HatchetMan111/WednesdayServer@main/install/wednesday-inner.sh" "$STATE/wget.log" "Inner von jsDelivr geladen (bevorzugt)"
 ck_has "UPDATE=0" "$STATE/inner-exec.log" "Install mit geladenem Inner"
 
 reset_state
