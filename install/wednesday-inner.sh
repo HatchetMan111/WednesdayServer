@@ -156,7 +156,9 @@ ensure_user() {
     return 0
   fi
   info "Lege Systembenutzer ${APP_USER} an"
-  useradd --system --create-home --home-dir "$APP_DIR" --shell /usr/sbin/nologin "$APP_USER" \
+  # Kein --create-home: /opt/wednesday wird gleich von git clone angelegt; die
+  # Skeleton-Dateien aus /etc/skel würden clone sonst als "nicht leer" blockieren.
+  useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin "$APP_USER" \
     || die "Benutzer ${APP_USER} konnte nicht angelegt werden."
 }
 
@@ -258,6 +260,22 @@ clone_or_update() {
 
   if [ "$UPDATE" = "1" ]; then
     die "Update angefordert, aber ${APP_DIR} ist kein Git-Checkout."
+  fi
+  if [ -d "$APP_DIR" ]; then
+    # Skeleton-Dateien (.bashrc/.profile/.bash_logout) aus einer früheren
+    # useradd --create-home-Anlage tolerieren und entfernen.
+    local non_skel=0 entry name
+    for entry in "$APP_DIR"/* "$APP_DIR"/.[!.]* "$APP_DIR"/..?*; do
+      [ -e "$entry" ] || [ -L "$entry" ] || continue
+      name="${entry##*/}"
+      case "$name" in
+        .bashrc|.profile|.bash_logout) ;;
+        *) non_skel=1 ;;
+      esac
+    done
+    if [ "$non_skel" -eq 0 ]; then
+      rm -f "${APP_DIR}/.bashrc" "${APP_DIR}/.profile" "${APP_DIR}/.bash_logout"
+    fi
   fi
   if [ -d "$APP_DIR" ] && [ -n "$(ls -A "$APP_DIR" 2>/dev/null || true)" ]; then
     die "${APP_DIR} ist nicht leer und kein Git-Checkout – bitte prüfen und aufräumen."

@@ -281,6 +281,12 @@ run_inner() {
   if [ "${PRE_APP_DIRTY:-0}" = "1" ]; then
     mkdir -p "$I_APP"; echo "junk" > "$I_APP/junk.txt"
   fi
+  if [ "${PRE_APP_SKEL:-0}" = "1" ]; then
+    mkdir -p "$I_APP"
+    printf '# skel\n' > "$I_APP/.bashrc"
+    printf '# skel\n' > "$I_APP/.profile"
+    printf '# skel\n' > "$I_APP/.bash_logout"
+  fi
   local -a vars=(
     "MOCK_STATE=$I_STATE"
     "APP_DIR=$I_APP"
@@ -343,6 +349,7 @@ ck_has "git" "$I_STATE/apt.log" "apt: git"
 ck_has "xz-utils" "$I_STATE/apt.log" "apt: xz-utils"
 ck_has "timedatectl set-timezone Europe/Berlin" "$I_STATE/timedatectl.log" "Zeitzone gesetzt"
 ck_has "useradd --system" "$I_STATE/useradd.log" "Systemuser angelegt"
+ck_lacks "--create-home" "$I_STATE/useradd.log" "useradd ohne --create-home (keine skel-Dateien)"
 ck_has "--shell /usr/sbin/nologin" "$I_STATE/useradd.log" "User ohne Login-Shell"
 ck_has "chown -R wednesday:wednesday $I_APP" "$I_STATE/chown.log" "App-Dir übergeben"
 ck_has "chown wednesday:wednesday $I_APP/.env" "$I_STATE/chown.log" ".env übergeben"
@@ -465,6 +472,13 @@ ck_out "kein Git-Checkout"
 PRE_APP_DIRTY=1 run_inner dirty
 ck_exit 1 "$RC"
 ck_out "ist nicht leer und kein Git-Checkout"
+
+# Skeleton-Dateien aus früherer useradd --create-home-Anlage werden toleriert
+PRE_APP_SKEL=1 run_inner skel
+ck_exit 0 "$RC"
+ck_out "ist eingerichtet"
+ck_file "$I_APP/package.json" "Clone trotz skel-Dateien erfolgreich"
+ck_no_file "$I_APP/.bashrc" "skel-Dateien entfernt"
 
 # Zweiter Lauf (ohne UPDATE-Flag) auf bestehendem Checkout erhält .env
 run_inner rerun SETUP_CODE=abc123def4567890
