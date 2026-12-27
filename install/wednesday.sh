@@ -970,7 +970,7 @@ status_script() {
     state="running"
     svc=$(pct exec "$CTID" -- systemctl is-active "$SERVICE_NAME" 2>/dev/null || true)
     ip=$(pct exec "$CTID" -- hostname -I 2>/dev/null | tr ' ' '\n' | sed -n '1p' || true)
-    version=$(pct exec "$CTID" -- sh -c "cd '${APP_DIR}' && git describe --tags --always 2>/dev/null" 2>/dev/null | tr -d '\r' || true)
+    version=$(pct exec "$CTID" -- sh -c "git -c safe.directory='${APP_DIR}' -C '${APP_DIR}' describe --tags --always 2>/dev/null" 2>/dev/null | tr -d '\r' || true)
     setup_code=$(ct_read_env "$CTID" SETUP_CODE)
     env_port=$(ct_read_env "$CTID" PORT)
     if [[ "$env_port" =~ ^[0-9]+$ ]] && (( env_port >= 1024 && env_port <= 65535 )); then

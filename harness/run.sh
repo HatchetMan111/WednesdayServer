@@ -134,7 +134,7 @@ case "$cmd" in
       fi
       exit 0
     fi
-    if [[ "$cmdline" == *"git describe"* ]]; then
+    if [[ "$cmdline" == *"describe --tags"* ]]; then
       echo "${MOCK_CT_VERSION:-v1.0.1}"; exit 0
     fi
     if [[ "$cmdline" == *"tail -n 30 /var/log/wednesday-setup.log"* ]]; then
@@ -623,6 +623,8 @@ ck_out "Health    : 200 -> http://10.120.1.88:4000/api/health"
 ck_out "Web-UI    : 200 -> http://10.120.1.88:4000/"
 ck_out "Setup-URL : http://10.120.1.88:4000/#setup=code1234567890ab"
 ck_out "Daten     : /opt/wednesday/data"
+ck_has "describe --tags --always" "$STATE/pct-exec.log" "git describe für Version"
+ck_has "safe.directory='/opt/wednesday'" "$STATE/pct-exec.log" "git describe mit safe.directory (kein dubious ownership)"
 
 reset_state
 echo "wednesday" > "$STATE/ct-existing-128"; touch "$STATE/ct-128-stopped"
