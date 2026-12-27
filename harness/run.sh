@@ -105,7 +105,9 @@ case "$cmd" in
   start)
     id="${1:-}"; rm -f "$STATE/ct-$id-stopped"; echo "start ${id}" >> "$STATE/start.log"; exit 0 ;;
   stop)
-    id="${1:-}"; touch "$STATE/ct-$id-stopped"; echo "stop $*" >> "$STATE/stop.log"; exit 0 ;;
+    id="${1:-}"; echo "stop $*" >> "$STATE/stop.log"
+    if [ "${MOCK_STOP_FAIL:-0}" = "1" ]; then exit 0; fi
+    touch "$STATE/ct-$id-stopped"; exit 0 ;;
   destroy)
     id="${1:-}"; echo "destroy $*" >> "$STATE/destroy.log"; rm -f "$STATE/ct-existing-$id"; exit 0 ;;
   exec)
@@ -536,6 +538,12 @@ reset_state
 echo "wednesday" > "$STATE/ct-existing-128"
 run_case "--force ohne --yes non-interactive" 1 env CT_PASSWORD=pw bash "$UNDER_TEST" --non-interactive --force --id 128
 ck_out "--force im non-interactive Modus benötigt --yes"
+
+reset_state
+echo "wednesday" > "$STATE/ct-existing-128"
+run_case "--force stoppt nicht -> Abbruch vor destroy" 1 env CT_PASSWORD=pw MOCK_STOP_FAIL=1 STOP_TRIES=2 STOP_SLEEP=0 bash "$UNDER_TEST" --non-interactive --force --yes --id 128
+ck_out "stoppt nicht"
+ck_no_file "$STATE/destroy.log" "kein destroy, wenn CT noch läuft"
 
 reset_state
 echo "wednesday" > "$STATE/ct-existing-128"

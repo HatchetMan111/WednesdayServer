@@ -89,6 +89,8 @@ SERVICE_SLEEP="${SERVICE_SLEEP:-2}"
 HEALTH_TRIES="${HEALTH_TRIES:-60}"
 HEALTH_SLEEP="${HEALTH_SLEEP:-2}"
 ROOT_TRIES="${ROOT_TRIES:-30}"
+STOP_TRIES="${STOP_TRIES:-30}"
+STOP_SLEEP="${STOP_SLEEP:-1}"
 
 # ── Ausgabe & Log ───────────────────────────────────────────────────────────
 if [[ -t 1 ]]; then
@@ -438,6 +440,28 @@ find_ct_by_hostname() {
     NR > 1 { for (i = 2; i <= NF; i++) if ($i == n) { print $1; exit } }' || true
 }
 
+# Wartet, bis ein Container wirklich gestoppt ist (pct stop ist auf PVE 9
+# abrupt; kein --timeout-Option vorhanden).
+wait_ct_stopped() { # <ctid>
+  local id=$1 i st=""
+  for ((i = 1; i <= STOP_TRIES; i++)); do
+    st=$(pct status "$id" 2>/dev/null || true)
+    if [[ "$st" == *stopped* ]] || [ -z "$st" ]; then return 0; fi
+    sleep "$STOP_SLEEP"
+  done
+  return 1
+}
+
+stop_ct_for_destroy() { # <ctid>
+  local id=$1
+  if ct_running "$id"; then
+    pct stop "$id" >/dev/null 2>&1 || true
+    if ! wait_ct_stopped "$id"; then
+      die "Container ${id} stoppt nicht (Status: $(pct status "$id" 2>/dev/null || echo unbekannt))."
+    fi
+  fi
+}
+
 confirm_force_destroy() {
   local id=$1
   if (( ! ASSUME_YES )); then
@@ -449,9 +473,7 @@ confirm_force_destroy() {
       exit 0
     fi
   fi
-  if ct_running "$id"; then
-    pct stop "$id" --timeout 60 >/dev/null 2>&1 || true
-  fi
+  stop_ct_for_destroy "$id"
   pct destroy "$id" --purge >/dev/null || die "Container ${id} konnte nicht entfernt werden."
   msg_ok "Container ${id} entfernt (Neuanlage)."
 }
@@ -993,7 +1015,7 @@ uninstall_script() {
     fi
   fi
   if container_running; then
-    pct stop "$CTID" --timeout 60 >/dev/null 2>&1 || true
+    stop_ct_for_destroy "$CTID"
   fi
   pct destroy "$CTID" --purge >/dev/null || die "Container ${CTID} konnte nicht entfernt werden."
   msg_ok "Container ${CTID} (${APP_NAME}) entfernt."
