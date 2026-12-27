@@ -4,8 +4,14 @@ One-Click-Installer für **Wednesday** ([InaGavazova/wednesday](https://github.c
 
 Als **unprivilegierter Debian-13-LXC** (Fallback Debian 12) auf Proxmox VE – **kein Docker**. Node.js 24 LTS kommt SHA256-geprüft von nodejs.org, die App wird als Git-Release-Tag installiert, gebaut und als gehärteter systemd-Service betrieben.
 
-<!-- Vorschaubild folgt nach dem Live-Test -->
-<!-- ![Vorschaubild der Web-UI von Wednesday](docs/preview.png) -->
+![Vorschaubild der Web-UI von Wednesday](docs/preview.png)
+
+<details>
+<summary>Mobile Ansicht (390×844, „My work“)</summary>
+
+![Mobile Ansicht der Web-UI von Wednesday](docs/preview-mobile.png)
+
+</details>
 
 ## Installation (auf dem Proxmox-Host als root)
 
@@ -129,10 +135,11 @@ Die App liest `/opt/wednesday/.env` (Referenz: `.env.example` im Upstream-Repo).
 
 ## Offline-Verhalten und PWA-Status
 
-- **Online-only:** Wednesday (Upstream `v1.0.1`) hat **keinen Service Worker** und **kein Web-App-Manifest**. Ohne Netzwerk ist keine App-Shell nutzbar; es gibt keine Offline-Daten, keine Outbox und keine Synchronisation. (Ein lokaler Cache ist wegen der serverseitigen SQLite-Datenbank und Login-Session auch nicht sinnvoll.)
-- **PWA-Bausteine (Upstream):** Favicon `/brand/mark.svg` und eigenes Theme-Branding sind vorhanden; `manifest.webmanifest`/`sw.js` fehlen. „Zum Home-Bildschirm hinzufügen“ funktioniert auf iOS/Android nur als Lesezeichen-Verknüpfung, nicht als installierbare PWA.
-- **HTTPS für Handy/Offline:** `http://<CT-IP>:4000` ist kein Secure Context. Für Internetzugriff und saubere App-Installation einen HTTPS-Reverse-Proxy (Caddy/nginx, interne CA oder Tailscale) davorsetzen und `--public-url` nutzen.
-- **Mobil/Desktop:** Die Upstream-UI ist responsive; der Live-Check prüft Mobile (320–430 px) und Desktop (768–1920 px). Details und ggf. Upstream-Einschränkungen stehen im Testabschnitt.
+- **Online-only:** Wednesday (Upstream `v1.0.1`) hat **keinen Service Worker** und **kein Web-App-Manifest**. Getestet mit Playwright `set_offline(true)` + Reload: Der Browser landet auf der Fehlerseite (`ERR_INTERNET_DISCONNECTED`) – keine App-Shell, keine Offline-Daten, keine Outbox, keine Synchronisation. (Ein lokaler Cache ist wegen der serverseitigen SQLite-Datenbank und Login-Session auch nicht sinnvoll.)
+- **PWA-Bausteine (Upstream, im Live-Check als WARN bestätigt):** Favicon `/brand/mark.svg` und Theme-Branding sind vorhanden; es fehlen Manifest-Link, `apple-touch-icon`, `theme-color`, `apple-mobile-web-app-capable`, `viewport-fit=cover` und Service Worker. `/manifest.webmanifest` und `/sw.js` liefern die SPA-HTML (kein 404, aber auch kein Manifest/SW). „Zum Home-Bildschirm hinzufügen“ funktioniert auf iOS/Android nur als Lesezeichen-Verknüpfung, nicht als installierbare PWA.
+- **HTTPS für Handy/Offline:** `http://<CT-IP>:4000` ist kein Secure Context – ein Service Worker wäre dort ohnehin nicht verfügbar. Für Internetzugriff und saubere App-Installation einen HTTPS-Reverse-Proxy (Caddy/nginx, interne CA oder Tailscale) davorsetzen und `--public-url` nutzen. Auch mit HTTPS bleibt es wegen des fehlenden Upstream-Service-Workers online-only; die App funktioniert dann aber als installierte Web-App im Standalone-Fenster.
+- **Mobil:** 320–430 px ohne horizontales Scrollen (auch mit geöffnetem Menü); **Upstream-Einschränkungen:** Login-/Setup-Eingaben sind 13 px groß (< 16 px → iOS-Safari zoomt beim Fokussieren automatisch hinein), 15 Bedienelemente sind kleiner als 40 px (u. a. Menü-Button 38×32, Glocke 30×30). Das sind Upstream-UI-Eigenschaften, kein Installer-Fehler.
+- **Desktop:** 768/1024/1280/1440/1920 px ohne horizontales Scrollen, Sidebar ab 1024 px sichtbar, `:focus`-Styles und Tab-Fokus vorhanden.
 
 ## Backup, Restore, Wartung
 
@@ -178,9 +185,33 @@ pct exec <ID> -- bash -c 'cd /opt/wednesday && runuser -u wednesday -- env PATH=
 ## Tests
 
 - `bash -n install/wednesday.sh install/wednesday-inner.sh`: syntaktisch sauber; `shellcheck -S warning`: clean.
-- **Host-Mock-Harness** (`bash harness/run.sh`): **226/226 Assertions grün** – Storage-Parsing (PVE-9-KiB, Bytes, inaktiv, Thin-Reserve, Fallback, alles voll), Template-Arch-Filter (`amd64`/`arm64`, Debian-12-Fallback), CT-ID-Kollision mit VM, Auto-NextID, Idempotenz/Update/`--force`, gestoppter CT, alle One-Liner-Formen (mit/ohne `--`, `$0`-Fallback, überzähliges Anführungszeichen), Version-API/`ls-remote`-Fallback/Pin, Status, Uninstall-Schutz, Validierungen, Fehlerketten/Diagnose, Remote-Download des Inner-Skripts, interaktive Installation.
-- **Inner-Mock-Harness** (`bash harness/inner_test.sh`): **146/146 Assertions grün** – frischer Install (apt, Node-Download + echte SHA256-Prüfung, git clone mit Tag, npm ci/build, `.env`-Inhalt + Rechte 600, systemd-Unit-Inhalt), PUBLIC_URL/Port, Setup-Code-Generierung, Node bereits vorhanden/zu alt/arm64/SHA-Mismatch, Update erhält `.env`/SQLite/Uploads/Backups (Hash-Vergleich), Git-/npm-/Build-/Service-Fehler, Netzwerk-/apt-Fehler, Eingabe-Validierung.
-- **Live-Test auf Proxmox VE:** folgt nach dem Test auf ProxSmartHome (wird hier mit Datum, CT-ID, IP, Exit-Codes, Reboot-/Update-Ergebnis ergänzt).
+- **Host-Mock-Harness** (`bash harness/run.sh`): **235/235 Assertions grün** – Storage-Parsing (PVE-9-KiB, Bytes, inaktiv, Thin-Reserve, Fallback, alles voll), Template-Arch-Filter (`amd64`/`arm64`, Debian-12-Fallback), CT-ID-Kollision mit VM, Auto-NextID, Idempotenz/Update/`--force` (inkl. hängender Stop → Abbruch vor destroy), gestoppter CT, alle One-Liner-Formen (mit/ohne `--`, `$0`-Fallback, überzähliges Anführungszeichen), Version-API/`ls-remote`-Fallback/Pin, `INNER_SHA256`-Schutz gegen CDN-Lag, Status, Uninstall-Schutz, Validierungen, Fehlerketten/Diagnose, Remote-Download des Inner-Skripts, interaktive Installation.
+- **Inner-Mock-Harness** (`bash harness/inner_test.sh`): **151/151 Assertions grün** – frischer Install (apt, Node-Download + echte SHA256-Prüfung, git clone mit Tag, npm ci/build, `.env`-Inhalt + Rechte 600, systemd-Unit-Inhalt), PUBLIC_URL/Port, Setup-Code-Generierung, Node bereits vorhanden/zu alt/arm64/SHA-Mismatch, Update erhält `.env`/SQLite/Uploads/Backups (Hash-Vergleich), Git-/npm-/Build-/Service-Fehler, Netzwerk-/apt-Fehler, Skeleton-Toleranz, Eingabe-Validierung.
+- **UI-/PWA-/Offline-Check** (`python3 harness/ui_check.py …`): **38 bestanden, 0 fehlgeschlagen, 16 Warnungen** (alle Upstream-Einschränkungen: fehlendes Manifest/SW, 13-px-Inputs, kleine Touch-Ziele).
+
+### Live-Test auf ProxSmartHome (veröffentlichter GitHub-One-Liner)
+
+- **Datum:** 2026-12-27
+- **Host:** ProxSmartHome (`root@10.120.1.11`), PVE `pve-manager/9.1.1/42db4a6cf33dac83`, Kernel `6.17.2-2-pve`
+- **Getesteter Stand:** Commit `ace439b` (Installer-Skripte; danach nur README/Doku und `.gitignore`, keine Logikänderung)
+- **Storage-Hinweis:** Auf dem Host waren `local` nur ~3,6 GB frei und der Thin-Pool bei ~93 % (Reserve-Regel). Der erste Lauf des veröffentlichten One-Liners **ohne** `--storage` brach daher korrekt mit Exit 1 ab („Kein Storage hat genug freien Platz für 6 GB (Thin-Pool zusätzlich mit 25 %/min. 5 GB Reserve)“). Die Live-Installation lief danach explizit mit `--storage local-lvm --disk 6` (Thin-Volume; real belegt der CT nur ~1–2 GB). Die automatische Storage-Wahl selbst ist im Mock-Harness abgedeckt.
+- **Getesteter Befehl:**
+  ```bash
+  bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/WednesdayServer/main/install/wednesday.sh?ts=$(date +%s))" -- \
+    --non-interactive --id 132 --storage local-lvm --disk 6
+  ```
+- **Erstinstallation:** Exit 0 (zuvor wurde `--force --yes` gegen einen unvollständigen Vorlauf live getestet: CT gestoppt, `pct destroy --purge`, sauber neu angelegt). Template `local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst`; Container **132** `wednesday`: unprivileged, `features: nesting=1,keyctl=1`, `onboot: 1`, 2 vCPU, 2048 MB RAM, 1024 MB Swap, `rootfs: local-lvm:vm-132-disk-0,size=6G`; DHCP → **10.120.1.140**, Port 4000. Node **v24.24.0** (SHA256 geprüft), App **v1.0.1** (Tag `63842cd`), `npm ci --omit=dev` (71 Pakete) + Build (`public/app.js` 200,4 KB, `public/wednesday-mcp.mjs` 12,9 KB), `GET /api/health` = 200 `{"ok":true,"schema":3}`, `GET /` = 200, `.env` 600 `wednesday:wednesday`, `ProtectSystem=strict` aktiv, `NRestarts=0`.
+- **Setup/Login (Playwright):** Setup-Link `#setup=…` → Code aus Hash übernommen → Admin-Konto mit Demo-Inhalten angelegt; Login danach 200; keine JS-Fehler (erwartete `/api/me`-401 vor Login ausgenommen), keine 404-Assets.
+- **Reboot-Test:** `pct reboot 132` um 23:54:24 → nach ~4 s wieder `active`; `/api/health` 200, `/` 200, IP unverändert `10.120.1.140`, `onboot: 1`; `.env`-SHA256 identisch; SQLite-Daten erhalten (Login 200, 10 „today“-Einträge).
+- **Update-Test:** veröffentlichter One-Liner mit `CTID=132 … -- --update` → **Exit 0**; `git fetch --depth 1 origin v1.0.1` + `reset --hard FETCH_HEAD`, `npm ci --omit=dev` + Build (200,4 KB), Unit neu geschrieben, Service neu gestartet, Node-Download übersprungen (v24.24.0 erkannt). **Daten erhalten:** `.env`-SHA256 vorher/nachher identisch (`5c5fee87…`), SQLite 204.800 Bytes, 6 Workspaces / 22 Boards / 1 User / 10 „today“-Einträge, Setup `"setup":false`, Login 200, Backup `backups/2026-12-27T22-56-47/` vorhanden.
+- **Status-Test:** veröffentlichter One-Liner mit `CTID=132 … -- --status` → **Exit 0**; `Zustand: running`, `Service: active (wednesday)`, `Version: v1.0.1`, `Health: 200`, `Web-UI: 200`, Setup-URL.
+- **Backup-Test:** README-Kommando (`npm run backup` als Dienstuser) → `backups/2026-12-27T22-56-47/wednesday.db`.
+- **UI-Check (Chromium gegen Live-Instanz):** **38 bestanden, 0 fehlgeschlagen, 16 Warnungen**.
+  - **Desktop:** 768/1024/1280/1440/1920 px ohne horizontales Scrollen, Sidebar ab 1024 px sichtbar, `:focus`-Styles vorhanden, Tab-Fokus aktiv; Board „1001 | Example Bakery | Website refresh“ (Kanban), „My work“ und Profil rendern.
+  - **Mobile:** 320/360/375/390/414/430 px (iPhone-UA, Touch, DPR 3) ohne horizontales Scrollen; Menü offen bei 390 px ebenfalls ohne Überlauf.
+  - **PWA/Offline:** siehe Abschnitt „Offline-Verhalten und PWA-Status“ – Manifest/SW fehlen (Upstream), online-only bestätigt (`set_offline` + Reload → Browser-Fehlerseite), keine Cache-Storage-Einträge.
+  - **Screenshots visuell geprüft** (320, 390, 768, 1440 px): `docs/preview.png` (1440×900, echtes Kanban-Board der Live-Instanz) und `docs/preview-mobile.png` (390×844, „My work“) liegen im Repo und sind oben eingebunden.
+- **Nicht live getestet:** `--uninstall` (nur im Mock-Harness; CT 132 bleibt als Live-Instanz stehen) und HTTPS-Reverse-Proxy (`--public-url` nur im Harness). Der Demo-Admin (`admin@example.local`) und die Demo-Daten stehen nur in der Test-Instanz; das Passwort wird hier nicht veröffentlicht und kann per `npm run reset-password admin@example.local` zurückgesetzt werden.
 
 ## Lizenz
 

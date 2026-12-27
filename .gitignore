@@ -1,4 +1,5 @@
 *.log
 *.tmp
+__pycache__/
 docs/*.tmp
 .DS_Store
