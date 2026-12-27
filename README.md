@@ -10,20 +10,22 @@ Als **unprivilegierter Debian-13-LXC** (Fallback Debian 12) auf Proxmox VE – *
 ## Installation (auf dem Proxmox-Host als root)
 
 ```bash
-bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/WednesdayServer/main/install/wednesday.sh)"
+bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/WednesdayServer/main/install/wednesday.sh?ts=$(date +%s))"
 ```
 
 Mit Optionen (direkt hinter dem schließenden Anführungszeichen, mit `--`):
 
 ```bash
-bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/WednesdayServer/main/install/wednesday.sh)" -- \
+bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/WednesdayServer/main/install/wednesday.sh?ts=$(date +%s))" -- \
   --id 150 --ip 10.120.1.50/24 --gateway 10.120.1.1 --port 4000
 ```
+
+Das `?ts=$(date +%s)` ist Absicht: es umgeht den teils verzögerten Raw-CDN-Cache (Fastly) nach Pushes, damit immer das aktuelle Skript geladen wird.
 
 Komplett ohne Rückfragen:
 
 ```bash
-CTID=150 CPU=2 RAM=2048 DISK=6 bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/WednesdayServer/main/install/wednesday.sh)" -- --non-interactive
+CTID=150 CPU=2 RAM=2048 DISK=6 bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/WednesdayServer/main/install/wednesday.sh?ts=$(date +%s))" -- --non-interactive
 ```
 
 ## Was das Script tut
@@ -93,13 +95,13 @@ Umgebungsvariablen für `--non-interactive`: `CTID CPU RAM SWAP DISK STORAGE TEM
 
 ```bash
 # Update auf neuestes Release (Konfiguration/Daten bleiben erhalten)
-CTID=150 bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/WednesdayServer/main/install/wednesday.sh)" -- --update
+CTID=150 bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/WednesdayServer/main/install/wednesday.sh?ts=$(date +%s))" -- --update
 
 # Status (Container, Service, IP, Version, Health, Web-UI, Setup-URL)
-CTID=150 bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/WednesdayServer/main/install/wednesday.sh)" -- --status
+CTID=150 bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/WednesdayServer/main/install/wednesday.sh?ts=$(date +%s))" -- --status
 
 # Entfernen inkl. Container-Daten (fragt nach; --yes ohne Rückfrage)
-CTID=150 bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/WednesdayServer/main/install/wednesday.sh)" -- --uninstall --yes
+CTID=150 bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/WednesdayServer/main/install/wednesday.sh?ts=$(date +%s))" -- --uninstall --yes
 ```
 
 - Ohne `--id`/`CTID` finden `--update`, `--status` und `--uninstall` den Container über den Hostnamen `wednesday`.

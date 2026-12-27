@@ -45,7 +45,8 @@ REPO_OWNER="HatchetMan111"
 REPO_NAME="WednesdayServer"
 REPO_BRANCH="main"
 RAW_URL="https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${REPO_BRANCH}/install/wednesday.sh"
-ONE_LINER="bash -c \"\$(wget --no-cache --no-cookies -qLO - ${RAW_URL})\""
+# ?ts=$(date +%s) umgeht den teils stark verzögerten Raw-CDN-Cache (Fastly).
+ONE_LINER="bash -c \"\$(wget --no-cache --no-cookies -qLO - ${RAW_URL}?ts=\$(date +%s))\""
 
 # ── Zustand (per Umgebungsvariable überschreibbar) ─────────────────────────
 CTID="${CTID:-}"
