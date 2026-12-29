@@ -97,6 +97,129 @@ Umgebungsvariablen für `--non-interactive`: `CTID CPU RAM SWAP DISK STORAGE TEM
 7. **Erster Start:** Setup-Link öffnen → Admin-Konto (Name, E-Mail, Passwort) anlegen, optional Demo-Daten starten. Der Code steht auch in `/opt/wednesday/.env` als `SETUP_CODE` und im Log (`pct exec <ID> -- journalctl -u wednesday -n 30`). Ohne Admin-Konto kann niemand die Instanz übernehmen, ohne den Code zu kennen.
 8. **Danach:** Admin > Branding (Name, Logo, Farben), Admin > Users (Einladungen mit temporärem Passwort – es wird keine E-Mail versendet), Admin > Permissions.
 
+## Produktiv nutzen: Team, Projekte und eigene Struktur
+
+Die Oberfläche ist standardmäßig **englisch** (die Sprache lässt sich unter Admin > Branding umstellen, sobald eine Sprachdatei nach `docs/TRANSLATING.md` im Upstream-Repo abgelegt ist; mitgeliefert ist nur Englisch). Die UI-Bezeichnungen stehen unten in Klammern.
+
+### 1) Admin-Bereich finden
+
+Oben links im Workspace-Umschalter (Button mit dem Workspace-Namen, z. B. „Projects“) **Admin** wählen. Rechts in der Sidebar erscheinen die Admin-Seiten:
+
+| Seite | Zweck |
+|---|---|
+| **Branding** | Name, Logo, Farben, Sprache der Installation |
+| **Users** | Personen und Agenten einladen, Rollen, Deaktivieren, Passwort zurücksetzen |
+| **Permissions** | Zugriffsrechte pro Person und Workspace (none / view / edit) |
+| **Automations** | „Wenn … dann …“-Regeln für alle Boards |
+| **Templates** | Gespeicherte Vorlagen verwalten, Workspace zuordnen, löschen |
+| **Agents** | Agenten-Konten (z. B. KI-Agenten) im Überblick |
+| **Workspaces** | Workspaces umbenennen, sortieren, Icon/Farbe, löschen |
+
+Der Admin-Bereich ist nur für Konten mit Rolle **Admin** sichtbar.
+
+### 2) Branding einstellen (Name, Logo, Farben)
+
+**Admin > Branding** öffnen:
+
+- **Name**: Anzeigename der Installation (Login-Seite, Topbar, Client-Links) → **Save**.
+- **Logo**: PNG/JPEG/WebP/SVG hochladen (max. 1 MB); optional „Show only the logo, without the name“; „Use the default logo“ setzt zurück.
+- **Colours**: eine der mitgelieferten Pastell-Paletten wählen oder eigene Farben setzen.
+- **Language**: aktuell Englisch; weitere Sprachen kommen als JSON-Datei ins Upstream-Repo (`docs/TRANSLATING.md`).
+
+Änderungen gelten sofort für alle Nutzer und die öffentlichen Client-Links.
+
+### 3) Personen und Profile hinzufügen (einladen)
+
+**Admin > Users → „+ Invite person“**. Es wird **keine E-Mail versendet** – du übergibst den Einladungstext (Link, E-Mail, temporäres Passwort) selbst:
+
+1. **Name** und **Email** eintragen.
+2. **Account**: `Person` (Mensch) oder `Agent` (eigenes Konto für einen KI-Agenten, ohne Login-Zwang).
+3. **Department** (Mehrfachauswahl) und **Role** (Designer, Developer, Manager, Marketing, Sales, Finance, Support, Other) sind rein zur Übersicht.
+4. **„Create a schedule for this person“** (Standard: an) legt automatisch einen persönlichen Board-Plan an, der bei der Person als „My schedule“ erscheint.
+5. **Access** pro Workspace: `No access` / `View` / `Edit` / `Some boards` (dann pro Board View/Edit). Standard für neue Personen: **Projects = Edit**, **Archive = View**; **Team** ist für alle Mitglieder fest auf Edit (jeder kann Team-Aufgaben bearbeiten).
+6. **„Send invite“** → das temporäre Passwort wird **einmalig** angezeigt; mit **„Copy invite text“** kopierst du die komplette Nachricht (Name, URL, E-Mail, temporäres Passwort).
+7. Die Person meldet sich mit E-Mail + temporärem Passwort an und **wählt beim ersten Login ihr eigenes Passwort** (mind. 8 Zeichen).
+
+Weitere Aktionen in **Admin > Users**:
+
+- **Rolle ändern**: Spalte „Access“ in der Tabelle → `Member` / `Admin` (Admins sehen und dürfen alles, inkl. Admin-Bereich).
+- **Aktiv/Inaktiv**: Häkchen in Spalte „Active“ (deaktivierte Konten können sich nicht anmelden).
+- **⋯-Menü** einer Person: **Edit name and email**, **Reset password** (neues temporäres Passwort, einmalig sichtbar), **Rules** (springt zu Permissions), **Deactivate**/**Reactivate**, **Delete**.
+- **Eigenes Profil**: oben rechts auf den eigenen Namen klicken → **Profile**: Foto, Name, E-Mail, Passwort ändern, „Open after login“ (My work oder My schedule).
+
+Passwort-Reset, wenn niemand mehr als Admin anmelden kann (im Container):
+
+```bash
+pct exec <ID> -- bash -c 'cd /opt/wednesday && runuser -u wednesday -- env PATH=/opt/node/bin:/usr/local/bin:/usr/bin:/bin npm run reset-password admin@example.com'
+```
+
+### 4) Rechte verstehen und setzen
+
+- **Admin > Permissions**: Tabelle Person × Workspace mit `none` / `view` / `edit` (Admins stehen fest auf „edit“). `Edit` auf einem Workspace erlaubt auch das Anlegen und Löschen von Boards in diesem Workspace.
+- **Einzelne Boards freigeben**: In der Sidebar beim Board auf **⋯ → Access** (nur Admins) und dort die Person mit `View` oder `Edit` eintragen. Die Spalte „Some boards“ im Einladungsdialog macht dasselbe bei der Einladung.
+- **Grundregeln**: Jeder sieht **Team** (Edit für alle) und die eigenen Workspaces laut Zugriff; **Archive** nur mit Zugriff; Boards, die die App selbst braucht (z. B. **Project Register**), kann nur ein Admin löschen.
+
+### 5) Eigene Projekte erstellen
+
+Es gibt zwei Wege – beide legen ein vollständiges Projekt-Board an:
+
+**A) Direkt: „+ Create project“**
+
+1. Workspace-Umschalter oben links → **Projects**.
+2. In der Sidebar auf **„+ Create project“** klicken.
+3. Im Dialog wählen:
+   - **Template**: `Project`, `Website`, `Campaign` oder `Simple` (jeweils mit fertigen Gruppen, Aufgaben, Status-Labels und Ansichten).
+   - **Projektname** – empfohlenes Schema: `1001 | Kunde | Projektname | Paket` (z. B. `1004 | Muster GmbH | Neue Website | Standard`).
+   - **Folder**: `Active projects` oder `Internal projects`.
+4. **Create** → das Projekt-Board wird erstellt: Aufgaben aus dem Template (Planning, Design, Production, Wrap-up, Portfolio), Status-Labels, Views **Main table / Gantt / Calendar**, „Task owner“ = du. Die Projektkarte (Package, Länge, Returning client, Rollen, Punkte) steht oben im Board.
+
+**B) Über das Project Register (mit Finanz-Verknüpfung)**
+
+Im Board **Project Register** (Projects-Workspace) eine neue Zeile mit führender Nummer anlegen, z. B. `1004 | Muster GmbH | Neue Website | Standard`. Wednesday legt automatisch das Projekt-Board an und synchronisiert die Zeile mit **Finance > All Payments** (Budget, Ausgaben, Rechnung); Änderungen am Namen/Client bleiben verknüpft. Zeilen **ohne** führende Nummer bleiben reine Registerzeilen.
+
+**Im Board weiterarbeiten**
+
+- Spalten/Status, People, Dates, Files, Formulas und Subitems sind in der Tabelle direkt editierbar; + fügt Zeilen/Gruppen hinzu.
+- **Views** wechseln über die Tabs über der Tabelle: Tabelle, **Kanban**, **Gantt**, **Kalender**, Karten (Hub).
+- **Board-⋯-Menü** in der Sidebar: `Rename`, `Move to workspace`, `Save as template`, `Access`, `Delete board`.
+- **„+ Create from template“** im Marketing-Workspace (bzw. „Board from a template“): kopiert eine gespeicherte Vorlage als neues Board; **Admin > Templates** zeigt alle Vorlagen und verschiebt sie zwischen Workspaces.
+
+### 6) Eigene Workspaces und Boards anlegen
+
+- **Neuer Workspace**: Sidebar ganz oben **„Workspace“ → ⋯ → Add workspace“** (oder im Workspace-Umschalter unten). Im Dialog: Icon/Farbe (Klick auf das Vorschau-Quadrat), **Workspace name**, **Privacy**:
+  - `Open` = alle Teammitglieder können beitreten,
+  - `Closed` = nur eingeladene Mitglieder sehen ihn.
+- **Workspace bearbeiten/löschen**: **Admin > Workspaces** (Name, Emoji, Farbe, Reihenfolge per Drag ⋮⋮, `Delete` – nur wenn die Boards vorher verschoben/archiviert wurden) oder ⋯-Menü eines Workspaces unter „Browse all workspaces“.
+- **Neues Board**: Sidebar **+** neben dem Workspace-Namen → `New board` (Name eingeben) oder unten **„+ Add board“**; im Projects-Workspace gibt es dort zusätzlich `New project`.
+- **Board verschieben/archivieren**: Board-⋯-Menü → `Move to workspace` → Ziel-Workspace + Ordner; Projekte wandern über das Archiv (Beenden des Projekts), bleiben aber unter **Archive** auffindbar.
+
+### 7) Zusammenarbeit, Automatisierungen, Client-Links und KI-Agenten
+
+- **My work** (Sidebar oben): zeigt alles, was dir zugewiesen ist oder heute/diese Woche fällig ist (Overdue / Today / This week). Updates mit **@Mentions** und die Glocke (Notifications) halten das Team auf dem Laufenden; jede Person hat mit **My schedule** (falls bei der Einladung aktiviert) einen eigenen Terminplan.
+- **Automations**: **Admin > Automations → „+ New automation“**. Baustein-Sätze: *When* (Status ändert sich, Spalte ändert sich, Item erstellt, Datum erreicht, Button geklickt, jeden Monat am 1.) + optional *And only if* + *Then* (Spalte setzen, Person benachrichtigen, Update posten, Item in anderem Board erstellen, Gruppe/Board wechseln, archivieren, löschen). Jede Regel lässt sich per Schalter live nehmen; Regeln ohne „yours“ sind mitgeliefert bzw. von Admins.
+- **Client-Links (read-only Gantt)**: Projekt-Board öffnen → Ansicht **Gantt** → Button **Share link** (Checkbox **Client view** zeigt die Kundensicht, **Download PDF** exportiert den Gantt). Es entsteht ein Link, der den Gantt **read-only** und live anzeigt – ohne Login und ohne interne Spalten; der Link wird in die Zwischenablage kopiert. Über **Stop sharing** wird er ungültig. Ideal für Kunden ohne eigenes Konto.
+- **KI-Agenten über MCP**: oben rechts eigener Name → **Profile → API keys**. Namen vergeben und **Create key** (Schlüssel wird **einmalig** angezeigt) oder **Create key and copy setup command** (kopiert direkt z. B. `claude mcp add --transport http wednesday http://<CT-IP>:4000/mcp --header "Authorization: Bearer …"`). **Connect Claude Desktop** lädt `Wednesday.mcpb` herunter und führt durch die Einrichtung. Ein Schlüssel handelt mit deinen Rechten – geheim halten und nicht mehr benötigte löschen. Agenten-Konten legst du über „+ Invite person → Account: Agent“ an; **Admin > Agents** listet sie. Rate-Limit pro Schlüssel: `API_RATE_LIMIT` in `.env` (Default 300 Requests/Minute). Details: `docs/MCP.md` im Upstream-Repo.
+- **Bug-Meldeknopf**: oben in der Topbar – jeder Nutzer kann mit Screenshot ein Problem melden und den Fortschritt verfolgen.
+
+### 8) Demo-Daten vs. saubere Produktiv-Instanz
+
+- Beim Anlegen des ersten Admin-Kontos entscheidet der Haken **„Add example content to look around“**:
+  - **Produktiv**: Haken **entfernen** → keine Beispielzeilen, keine Musterprojekte, kein Demo-Konto.
+  - **Zum Kennenlernen**: Haken setzen (so wie in der Live-Test-Instanz CT 132) → Beispielprojekte `1001 | Example Bakery | Website refresh`, `1002 | Sample School | Spring campaign`, `1003 | Example Bakery | Newsletter`, Projekt `Office move` und Beispielzeilen in Team/Sales/Finance/Marketing/Register.
+- **Unabhängig davon** legt Wednesday immer die Basis-Workspaces **Projects, Team, Sales, Finance, Marketing, Archive** mit den eingebauten Boards an (Project Register, Team Tasks, Knowledge Hub, Time Off, Leads/Opportunities/Won/Lost/Client Management/Contacts, Payments/Expenses/Cashflow, Publishing, Content Calendar, Archive). Das ist die Standardstruktur, nicht „Demo“.
+- **Aufräumen einer Demo-Instanz**: Demo-Boards (z. B. die drei Beispielprojekte, `Office move`) im Board-⋯-Menü → `Delete board`; Demo-Zeilen in Register/Team/Sales/Finance/Marketing/All Payments löschen; nicht benötigte Workspaces in **Admin > Workspaces** löschen (vorher Boards verschieben/archivieren). Die eingebauten Kern-Boards (Project Register, Team Tasks, …) nur löschen, wenn du sie wirklich nicht brauchst – nur Admins können das.
+- **Wieder mit leerer Datenbank starten** (destruktiv, entfernt auch Nutzer/Rechte): Container stoppen, `/opt/wednesday/data` leeren, starten – dann läuft das Setup erneut (Code aus `.env`/Log).
+
+### 9) Checkliste für den Produktivstart
+
+1. Setup-Link öffnen, Admin-Konto anlegen – **Demo-Haken für Produktivbetrieb entfernen**.
+2. **Admin > Branding**: Name, Logo, Farben prüfen.
+3. **Admin > Users**: Team einladen (Personen, ggf. Agenten), Rollen/Abteilungen setzen; temporäre Passwörter sicher weitergeben.
+4. **Admin > Permissions**: Workspace-Rechte prüfen (Projects Edit, Team Edit für alle, Sales/Finance nur für Zuständige).
+5. **Workspaces/Boards** an die Firma anpassen (umbenennen, verschieben, löschen, neue anlegen).
+6. Erstes Projekt über **Projects → „+ Create project“** oder das **Project Register** anlegen; Vorlagen unter **Admin > Templates** pflegen.
+7. **HTTPS-Reverse-Proxy** davor, `--public-url https://…` setzen; Proxmox-Backup/Snapshot für den CT einplanen; Update-Kommando und Backup-Kommando (unten) notieren.
+
 ## Update, Status, Deinstall
 
 ```bash
