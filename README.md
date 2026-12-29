@@ -103,7 +103,13 @@ Die Oberfläche ist standardmäßig **englisch** (die Sprache lässt sich unter 
 
 ### 1) Admin-Bereich finden
 
-Oben links im Workspace-Umschalter (Button mit dem Workspace-Namen, z. B. „Projects“) **Admin** wählen. Rechts in der Sidebar erscheinen die Admin-Seiten:
+Der Admin-Bereich ist **kein Zahnrad-/Einstellungen-Menü**, sondern ein eigener **Workspace namens „Admin“** im Workspace-Umschalter:
+
+1. Anmelden (Live-Test-Instanz z. B. `admin@example.local` / Demo-Passwort). Auf der Login-Seite gibt es keine Admin-Seite.
+2. **Desktop:** In der Sidebar oben links auf den großen Workspace-Button klicken – er zeigt Icon + Namen des aktuellen Workspace, z. B. **„🚀 Projects“**.
+   **Mobil:** zuerst das Hamburger-Menü **☰** oben links antippen, damit die Sidebar aufgeht, dann auf denselben Workspace-Button.
+3. Im Dropdown unter „MY WORKSPACES“ **ganz unten „🛠️ Admin“** anklicken.
+4. Die Sidebar wechselt auf die Admin-Seiten (Standard: **Users**).
 
 | Seite | Zweck |
 |---|---|
@@ -115,7 +121,7 @@ Oben links im Workspace-Umschalter (Button mit dem Workspace-Namen, z. B. „Pro
 | **Agents** | Agenten-Konten (z. B. KI-Agenten) im Überblick |
 | **Workspaces** | Workspaces umbenennen, sortieren, Icon/Farbe, löschen |
 
-Der Admin-Bereich ist nur für Konten mit Rolle **Admin** sichtbar.
+Der Admin-Bereich ist nur für Konten mit Rolle **Admin** sichtbar (Spalte „Access“ in Admin > Users = `Admin`). Ein normales Mitglied sieht den Eintrag „Admin“ nicht. Falls du eingeloggt bist, „Admin“ aber fehlt, bist du mit einem Member-Konto angemeldet – dann mit dem Admin-Konto anmelden; die Rolle weiterer Personen stellst du in **Admin > Users** in der Spalte „Access“ um (`Member` / `Admin`).
 
 ### 2) Branding einstellen (Name, Logo, Farben)
 
